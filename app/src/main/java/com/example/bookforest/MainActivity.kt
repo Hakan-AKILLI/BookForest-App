@@ -4,44 +4,33 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.bookforest.data.local.BookForestDatabase
+import com.example.bookforest.data.remote.RetrofitClient
+import com.example.bookforest.data.repository.BookForestRepository
+import com.example.bookforest.ui.navigation.BookForestApp
 import com.example.bookforest.ui.theme.BookForestTheme
+import com.example.bookforest.ui.viewmodel.BookForestViewModel
+import com.example.bookforest.ui.viewmodel.BookForestViewModelFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val database = BookForestDatabase.getInstance(applicationContext)
+        val repository = BookForestRepository(
+            database = database,
+            openLibraryApi = RetrofitClient.openLibraryApi
+        )
+
         setContent {
             BookForestTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                val viewModel: BookForestViewModel = viewModel(
+                    factory = BookForestViewModelFactory(repository)
+                )
+                BookForestApp(viewModel = viewModel)
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    BookForestTheme {
-        Greeting("Android")
     }
 }
