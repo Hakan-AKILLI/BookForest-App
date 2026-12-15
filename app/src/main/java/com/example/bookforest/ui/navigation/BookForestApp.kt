@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +43,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.bookforest.ui.screens.FocusScreen
 import com.example.bookforest.ui.screens.ForestScreen
 import com.example.bookforest.ui.screens.LibraryScreen
+import com.example.bookforest.ui.screens.StatsScreen
 import com.example.bookforest.ui.theme.CreamBackground
 import com.example.bookforest.ui.theme.ForestGreen
 import com.example.bookforest.ui.theme.ForestMintContainer
@@ -139,10 +139,7 @@ fun BookForestApp(viewModel: BookForestViewModel) {
             }
 
             composable(AppTab.STATS.route) {
-                StepPlaceholderScreen(
-                    title = "İstatistikler · Adım 5'te gelecek",
-                    detail = "${uiState.stats.totalPagesRead} sayfa okundu · Günlük seri: ${uiState.stats.currentStreakDays} gün"
-                )
+                StatsScreen(uiState = uiState)
             }
         }
     }
@@ -196,41 +193,6 @@ private fun BookForestBottomBar(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepPlaceholderScreen(
-    title: String,
-    detail: String
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CreamBackground)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = SurfaceWhite,
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium
-                )
             }
         }
     }
