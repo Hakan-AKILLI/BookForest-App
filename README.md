@@ -17,7 +17,7 @@ Kullanıcı okuduğu kitabı seçer, odaklanma sayacını başlatır ve süre il
   - Süre ilerledikçe Jetpack Compose `Canvas` üzerinde büyüyen vektörel ağaç animasyonu.
   - Erken çıkışta onay penceresi ve ormana "kurumuş ağaç" olarak kaydedilen odak motivasyonu.
 - **Ormanım (İzometrik Arazi & Oyunlaştırma):**
-  - Kitap türüne göre farklı ağaç türleri: **Roman → Meşe**, **Bilim Kurgu → Çam**, **Şiir → Kiraz Çiçeği**.
+  - Kitap türüne göre farklı ağaç türleri: **Roman → Meşe**, **Bilim Kurgu → Çam**, **Şiir → Kiraz Çiçeği**, **Biyografi → Akçaağaç**, **Seyahatname → Palmiye**, **Akademik → Selvi**.
   - Ağaç sayısı arttıkça genişleyen izometrik arazi: **Seviye 1 (`3×3`) → Seviye 2 (`5×5`) → Seviye 3 (`7×7`)**.
   - Ormandaki herhangi bir ağaca dokunulduğunda o seansın kitap, süre, sayfa ve tarih detayını gösteren alt pencere.
 - **İstatistikler:**

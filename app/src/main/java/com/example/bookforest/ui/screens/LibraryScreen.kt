@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +77,8 @@ import com.example.bookforest.ui.theme.BookCoverColors
 import com.example.bookforest.ui.theme.CreamBackground
 import com.example.bookforest.ui.theme.DangerSoftBg
 import com.example.bookforest.ui.theme.DangerText
+import com.example.bookforest.ui.theme.DemoAmberBg
+import com.example.bookforest.ui.theme.DemoAmberText
 import com.example.bookforest.ui.theme.ForestGreen
 import com.example.bookforest.ui.theme.ForestGreenDark
 import com.example.bookforest.ui.theme.ForestMintContainer
@@ -85,13 +90,13 @@ import com.example.bookforest.ui.theme.TextPrimary
 import com.example.bookforest.ui.theme.TextSecondary
 import com.example.bookforest.ui.viewmodel.BookForestUiState
 import com.example.bookforest.ui.viewmodel.RemoteSearchState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     uiState: BookForestUiState,
     onAddManualBook: (String, String, Int, BookGenre, ReadingStatus, Long) -> Unit,
-    onAddBookFromSearch: (BookSearchResult) -> Unit,
     onUpdateBook: (BookEntity) -> Unit,
     onDeleteBook: (BookEntity) -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -208,12 +213,7 @@ fun LibraryScreen(
             searchState = uiState.search,
             onSearchQueryChange = onSearchQueryChange,
             onSearchBooks = onSearchBooks,
-            onAddFromSearch = { result ->
-                onAddBookFromSearch(result)
-                onClearSearch()
-                showAddSheet = false
-                selectedTab = ReadingStatus.READING
-            },
+            onClearSearch = onClearSearch,
             onAddManual = { title, author, totalPages, genre, status, coverColorHex ->
                 onAddManualBook(title, author, totalPages, genre, status, coverColorHex)
                 onClearSearch()
@@ -373,26 +373,46 @@ private fun BookListCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AddBookBottomSheet(
     searchState: RemoteSearchState,
     onSearchQueryChange: (String) -> Unit,
     onSearchBooks: () -> Unit,
-    onAddFromSearch: (BookSearchResult) -> Unit,
+    onClearSearch: () -> Unit,
     onAddManual: (String, String, Int, BookGenre, ReadingStatus, Long) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+
     var titleText by remember { mutableStateOf("") }
     var authorText by remember { mutableStateOf("") }
     var pagesText by remember { mutableStateOf("") }
-    var selectedGenre by remember { mutableStateOf(BookGenre.ROMAN) }
-    var selectedCoverColor by remember { mutableLongStateOf(BookGenre.ROMAN.defaultCoverColor) }
+    var selectedGenre by remember { mutableStateOf<BookGenre?>(null) }
+    var selectedCoverColor by remember { mutableLongStateOf(BookCoverColors.first()) }
     var selectedStatus by remember { mutableStateOf(ReadingStatus.READING) }
+    var filledFromApiMissingGenre by remember { mutableStateOf(false) }
+    var filledFromApiTitle by remember { mutableStateOf<String?>(null) }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     val parsedPages = pagesText.trim().toIntOrNull() ?: 0
-    val canSubmitManual = titleText.isNotBlank() && parsedPages > 0
+
+    fun applySearchResult(result: BookSearchResult) {
+        titleText = result.title
+        authorText = result.author
+        pagesText = result.pageCount.toString()
+        selectedGenre = result.suggestedGenre
+        selectedCoverColor = result.suggestedGenre?.defaultCoverColor ?: BookCoverColors.first()
+        filledFromApiTitle = result.title
+        filledFromApiMissingGenre = (result.suggestedGenre == null)
+        validationError = null
+        onClearSearch()
+        coroutineScope.launch {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -404,7 +424,7 @@ private fun AddBookBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 20.dp)
@@ -447,7 +467,7 @@ private fun AddBookBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
                     Text(
-                        text = "Kitap veya yazar ara (örn. dostoyevski)",
+                        text = "Kitap veya yazar ara (örn. Dostoyevski)",
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -526,8 +546,12 @@ private fun AddBookBottomSheet(
                 searchState.results.take(4).forEachIndexed { index, result ->
                     Spacer(modifier = Modifier.height(8.dp))
                     val cardBg = if (index == 0) ForestMintContainer else SoftBeigeInput
+                    val detectedGenre = result.suggestedGenre
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { applySearchResult(result) },
                         shape = RoundedCornerShape(16.dp),
                         color = cardBg
                     ) {
@@ -539,7 +563,7 @@ private fun AddBookBottomSheet(
                         ) {
                             BookCoverCard(
                                 title = result.title,
-                                coverColorHex = result.suggestedGenre.defaultCoverColor,
+                                coverColorHex = detectedGenre?.defaultCoverColor ?: 0xFF6B756EL,
                                 width = 42.dp,
                                 height = 58.dp,
                                 cornerRadius = 8.dp
@@ -561,10 +585,22 @@ private fun AddBookBottomSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                Text(
+                                    text = if (detectedGenre != null) {
+                                        "${detectedGenre.displayName} · ${detectedGenre.treeName}"
+                                    } else {
+                                        "Tür belirtilmemiş · Manuel seç"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (detectedGenre != null) ForestGreen else DemoAmberText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
-                                onClick = { onAddFromSearch(result) },
+                                onClick = { applySearchResult(result) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ForestGreen,
@@ -573,7 +609,7 @@ private fun AddBookBottomSheet(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = "+ Ekle",
+                                    text = "Seç",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -599,6 +635,23 @@ private fun AddBookBottomSheet(
                 HorizontalDivider(modifier = Modifier.weight(1f), color = SoftBeige)
             }
 
+            if (filledFromApiTitle != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (filledFromApiMissingGenre) DemoAmberBg else ForestMintContainer
+                ) {
+                    Text(
+                        text = "Kitabın türünü lütfen kontrol ediniz",
+                        color = if (filledFromApiMissingGenre) DemoAmberText else ForestGreenDark,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
@@ -610,9 +663,12 @@ private fun AddBookBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = titleText,
-                onValueChange = { titleText = it },
+                onValueChange = {
+                    titleText = it
+                    validationError = null
+                },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Örn. Beyaz Diş", color = TextSecondary) },
+                placeholder = { Text("Örn. Nutuk", color = TextSecondary) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = bookFieldColors()
@@ -655,6 +711,7 @@ private fun AddBookBottomSheet(
                         value = pagesText,
                         onValueChange = { input ->
                             pagesText = input.filter { it.isDigit() }.take(5)
+                            validationError = null
                         },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("320", color = TextSecondary) },
@@ -668,14 +725,55 @@ private fun AddBookBottomSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Text(
-                text = "Tür (Ağaç tipi)",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tür (Ağaç tipi) *",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimary
+                )
+                selectedGenre?.let { genre ->
+                    Surface(
+                        shape = CircleShape,
+                        color = ForestMintContainer
+                    ) {
+                        Text(
+                            text = genre.treeName,
+                            color = ForestGreen,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+            if (selectedGenre == null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                val isErrorHighlight = validationError != null
+                Text(
+                    text = if (filledFromApiMissingGenre) {
+                        "API bu kitap için tür döndürmedi. Ağacını belirlemek için tür seçmelisin."
+                    } else {
+                        "Kitap eklemek için ağacını belirleyecek bir tür seç."
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = if (filledFromApiMissingGenre || isErrorHighlight) FontWeight.SemiBold else FontWeight.Normal,
+                    color = when {
+                        isErrorHighlight -> DangerText
+                        filledFromApiMissingGenre -> DemoAmberText
+                        else -> TextSecondary
+                    }
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 BookGenre.entries.forEach { genre ->
                     SelectablePill(
                         label = genre.displayName,
@@ -683,6 +781,8 @@ private fun AddBookBottomSheet(
                         onClick = {
                             selectedGenre = genre
                             selectedCoverColor = genre.defaultCoverColor
+                            filledFromApiMissingGenre = false
+                            validationError = null
                         }
                     )
                 }
@@ -748,27 +848,56 @@ private fun AddBookBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            validationError?.let { errorMsg ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = DangerSoftBg
+                ) {
+                    Text(
+                        text = errorMsg,
+                        color = DangerText,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             Button(
                 onClick = {
-                    onAddManual(
-                        titleText,
-                        authorText,
-                        parsedPages,
-                        selectedGenre,
-                        selectedStatus,
-                        selectedCoverColor
-                    )
+                    val genre = selectedGenre
+                    when {
+                        titleText.isBlank() -> {
+                            validationError = "Lütfen kitap adını gir."
+                        }
+                        parsedPages <= 0 -> {
+                            validationError = "Lütfen geçerli bir sayfa sayısı gir."
+                        }
+                        genre == null -> {
+                            validationError = "Lütfen ağacını belirlemek için bir kitap türü seç."
+                        }
+                        else -> {
+                            validationError = null
+                            onAddManual(
+                                titleText,
+                                authorText,
+                                parsedPages,
+                                genre,
+                                selectedStatus,
+                                selectedCoverColor
+                            )
+                        }
+                    }
                 },
-                enabled = canSubmitManual,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ForestGreen,
-                    contentColor = Color.White,
-                    disabledContainerColor = SoftBeige,
-                    disabledContentColor = TextSecondary
+                    contentColor = Color.White
                 )
             ) {
                 Text(
@@ -781,7 +910,7 @@ private fun AddBookBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun BookDetailBottomSheet(
     book: BookEntity,
@@ -987,7 +1116,10 @@ private fun BookDetailBottomSheet(
                 color = TextPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 BookGenre.entries.forEach { genre ->
                     SelectablePill(
                         label = genre.displayName,

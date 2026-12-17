@@ -59,6 +59,8 @@ import com.example.bookforest.ui.theme.CherryDark
 import com.example.bookforest.ui.theme.CherryLight
 import com.example.bookforest.ui.theme.CherryMid
 import com.example.bookforest.ui.theme.CreamBackground
+import com.example.bookforest.ui.theme.CypressDark
+import com.example.bookforest.ui.theme.CypressMid
 import com.example.bookforest.ui.theme.DangerSoftBg
 import com.example.bookforest.ui.theme.DangerText
 import com.example.bookforest.ui.theme.DemoAmberBg
@@ -66,11 +68,16 @@ import com.example.bookforest.ui.theme.DemoAmberText
 import com.example.bookforest.ui.theme.ForestGreen
 import com.example.bookforest.ui.theme.ForestGreenDark
 import com.example.bookforest.ui.theme.ForestMintContainer
+import com.example.bookforest.ui.theme.MapleDark
+import com.example.bookforest.ui.theme.MapleLight
+import com.example.bookforest.ui.theme.MapleMid
 import com.example.bookforest.ui.theme.OakMid
+import com.example.bookforest.ui.theme.PalmDark
 import com.example.bookforest.ui.theme.PineDark
 import com.example.bookforest.ui.theme.ProgressTrack
 import com.example.bookforest.ui.theme.SoftBeige
 import com.example.bookforest.ui.theme.SoftBeigeInput
+import com.example.bookforest.ui.theme.StatsBlueBg
 import com.example.bookforest.ui.theme.SurfaceWhite
 import com.example.bookforest.ui.theme.TextPrimary
 import com.example.bookforest.ui.theme.TextSecondary
@@ -150,6 +157,9 @@ fun ForestScreen(
             LegendDotItem(color = OakMid, label = "Roman · Meşe")
             LegendDotItem(color = PineDark, label = "Bilim Kurgu · Çam")
             LegendDotItem(color = CherryMid, label = "Şiir · Kiraz")
+            LegendDotItem(color = MapleMid, label = "Biyografi · Akçaağaç")
+            LegendDotItem(color = PalmDark, label = "Seyahat · Palmiye")
+            LegendDotItem(color = CypressMid, label = "Akademik · Selvi")
             LegendDotItem(color = WitheredMid, label = "Kurumuş")
         }
 
@@ -362,16 +372,23 @@ private fun TreeDetailBottomSheet(
     val backdropColor = when {
         session.isWithered -> SoftBeige
         session.genreEnum == BookGenre.SIIR -> CherryLight.copy(alpha = 0.35f)
+        session.genreEnum == BookGenre.BIYOGRAFI -> MapleLight.copy(alpha = 0.25f)
+        session.genreEnum == BookGenre.AKADEMIK -> StatsBlueBg
         else -> ForestMintContainer
     }
     val badgeBg = when {
         session.isWithered -> DangerSoftBg
         session.genreEnum == BookGenre.SIIR -> CherryLight.copy(alpha = 0.35f)
+        session.genreEnum == BookGenre.BIYOGRAFI -> MapleLight.copy(alpha = 0.25f)
+        session.genreEnum == BookGenre.AKADEMIK -> StatsBlueBg
         else -> ForestMintContainer
     }
     val badgeTextColor = when {
         session.isWithered -> DangerText
         session.genreEnum == BookGenre.SIIR -> CherryDark
+        session.genreEnum == BookGenre.BIYOGRAFI -> MapleDark
+        session.genreEnum == BookGenre.SEYAHATNAME -> PalmDark
+        session.genreEnum == BookGenre.AKADEMIK -> CypressDark
         else -> ForestGreenDark
     }
     val badgeText = if (session.isWithered) {

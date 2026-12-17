@@ -7,7 +7,10 @@ enum class BookGenre(
 ) {
     ROMAN("Roman", "Meşe", 0xFF7E3535L),
     BILIM_KURGU("Bilim Kurgu", "Çam", 0xFFBC872BL),
-    SIIR("Şiir", "Kiraz Çiçeği", 0xFF684785L);
+    SIIR("Şiir", "Kiraz Çiçeği", 0xFF684785L),
+    BIYOGRAFI("Biyografi", "Akçaağaç", 0xFFB85D3BL),
+    SEYAHATNAME("Seyahatname", "Palmiye", 0xFF2E6B4EL),
+    AKADEMIK("Akademik", "Selvi", 0xFF335C75L);
 
     companion object {
         fun fromName(name: String): BookGenre {

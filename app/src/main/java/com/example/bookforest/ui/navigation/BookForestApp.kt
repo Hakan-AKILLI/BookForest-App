@@ -101,7 +101,6 @@ fun BookForestApp(viewModel: BookForestViewModel) {
                 LibraryScreen(
                     uiState = uiState,
                     onAddManualBook = viewModel::addManualBook,
-                    onAddBookFromSearch = viewModel::addBookFromSearch,
                     onUpdateBook = viewModel::updateBook,
                     onDeleteBook = viewModel::deleteBook,
                     onSearchQueryChange = viewModel::onSearchQueryChange,

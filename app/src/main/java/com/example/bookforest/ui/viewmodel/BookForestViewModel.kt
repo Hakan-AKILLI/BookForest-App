@@ -7,7 +7,6 @@ import com.example.bookforest.data.local.ReadingSessionEntity
 import com.example.bookforest.data.model.BookGenre
 import com.example.bookforest.data.model.ForestLevel
 import com.example.bookforest.data.model.ReadingStatus
-import com.example.bookforest.data.remote.BookSearchResult
 import com.example.bookforest.data.repository.BookForestRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -89,17 +88,6 @@ class BookForestViewModel(
                 timerState.update { it.copy(selectedBookId = insertedId) }
             }
         }
-    }
-
-    fun addBookFromSearch(result: BookSearchResult) {
-        addManualBook(
-            title = result.title,
-            author = result.author,
-            totalPages = result.pageCount,
-            genre = result.suggestedGenre,
-            status = ReadingStatus.READING,
-            coverColorHex = result.suggestedGenre.defaultCoverColor
-        )
     }
 
     fun updateBook(book: BookEntity) {
