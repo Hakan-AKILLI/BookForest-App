@@ -8,6 +8,7 @@ import com.example.bookforest.data.model.BookGenre
 data class ReadingSessionEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    val ownerUid: String = "",
     val bookId: Long?,
     val bookTitle: String,
     val bookCoverColorHex: Long,

@@ -1,5 +1,10 @@
 package com.example.bookforest.ui.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.HorizontalDivider
@@ -24,16 +30,19 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -42,7 +51,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.bookforest.ui.screens.FocusScreen
 import com.example.bookforest.ui.screens.ForestScreen
+import com.example.bookforest.ui.screens.FriendsScreen
 import com.example.bookforest.ui.screens.LibraryScreen
+import com.example.bookforest.ui.screens.LoginScreen
 import com.example.bookforest.ui.screens.StatsScreen
 import com.example.bookforest.ui.theme.CreamBackground
 import com.example.bookforest.ui.theme.ForestGreen
@@ -60,12 +71,42 @@ enum class AppTab(
     LIBRARY("library", "Kitaplığım", Icons.AutoMirrored.Rounded.MenuBook),
     FOCUS("focus", "Odaklan", Icons.Rounded.Timer),
     FOREST("forest", "Ormanım", Icons.Rounded.Park),
+    FRIENDS("friends", "Arkadaşlar", Icons.Rounded.Group),
     STATS("stats", "İstatistikler", Icons.Rounded.BarChart)
 }
 
 @Composable
 fun BookForestApp(viewModel: BookForestViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = {}
+    )
+
+    LaunchedEffect(uiState.social.isLoggedIn) {
+        if (uiState.social.isLoggedIn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    if (!uiState.social.isLoggedIn) {
+        LoginScreen(
+            socialState = uiState.social,
+            onSignIn = viewModel::signIn,
+            onSignUp = viewModel::signUp,
+            onClearError = viewModel::clearSocialMessages
+        )
+        return
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: AppTab.LIBRARY.route
@@ -137,6 +178,18 @@ fun BookForestApp(viewModel: BookForestViewModel) {
                 )
             }
 
+            composable(AppTab.FRIENDS.route) {
+                FriendsScreen(
+                    socialState = uiState.social,
+                    onSendFriendRequest = viewModel::sendFriendRequest,
+                    onAcceptRequest = viewModel::acceptFriendRequest,
+                    onRejectRequest = viewModel::removeFriendship,
+                    onNudgeFriend = viewModel::nudgeFriend,
+                    onSignOut = viewModel::signOut,
+                    onClearMessages = viewModel::clearSocialMessages
+                )
+            }
+
             composable(AppTab.STATS.route) {
                 StatsScreen(uiState = uiState)
             }
@@ -159,7 +212,7 @@ private fun BookForestBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(72.dp)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -171,7 +224,7 @@ private fun BookForestBottomBar(
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (isSelected) ForestMintContainer else Color.Transparent)
                             .clickable { onSelectTab(tab) }
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                            .padding(vertical = 8.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -179,13 +232,13 @@ private fun BookForestBottomBar(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = if (isSelected) ForestGreen else TextSecondary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = tab.label,
                             color = if (isSelected) ForestGreen else TextSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

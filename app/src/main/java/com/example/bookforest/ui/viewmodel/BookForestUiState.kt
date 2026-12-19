@@ -5,6 +5,7 @@ import com.example.bookforest.data.local.ReadingSessionEntity
 import com.example.bookforest.data.model.ForestLevel
 import com.example.bookforest.data.model.ReadingStatus
 import com.example.bookforest.data.remote.BookSearchResult
+import com.example.bookforest.data.social.SocialUiState
 import java.util.Locale
 
 enum class FocusDurationOption(
@@ -90,6 +91,7 @@ data class BookForestUiState(
     val timer: FocusTimerState = FocusTimerState(),
     val stats: ForestStatsState = ForestStatsState(),
     val search: RemoteSearchState = RemoteSearchState(),
+    val social: SocialUiState = SocialUiState(),
     val lastLevelUpMessage: String? = null
 ) {
     val activeFocusBook: BookEntity?
