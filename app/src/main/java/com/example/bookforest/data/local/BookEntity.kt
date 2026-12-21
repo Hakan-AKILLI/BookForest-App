@@ -9,6 +9,7 @@ import com.example.bookforest.data.model.ReadingStatus
 data class BookEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    val ownerUid: String = "",
     val title: String,
     val author: String,
     val totalPages: Int,

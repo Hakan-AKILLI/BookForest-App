@@ -17,11 +17,12 @@ class BookForestRepository(
     private val bookDao = database.bookDao()
     private val sessionDao = database.readingSessionDao()
 
-    val allBooks: Flow<List<BookEntity>> = bookDao.getAllBooks()
-    val allSessions: Flow<List<ReadingSessionEntity>> = sessionDao.getAllSessions()
+    fun getBooksForUser(ownerUid: String): Flow<List<BookEntity>> {
+        return bookDao.getBooksForUser(ownerUid)
+    }
 
-    suspend fun initializeSeedData() {
-        database.prepopulateIfEmpty()
+    fun getSessionsForUser(ownerUid: String): Flow<List<ReadingSessionEntity>> {
+        return sessionDao.getSessionsForUser(ownerUid)
     }
 
     suspend fun addBook(book: BookEntity): Long {
@@ -44,6 +45,7 @@ class BookForestRepository(
     ) {
         val safePages = pagesRead.coerceAtLeast(0)
         val session = ReadingSessionEntity(
+            ownerUid = book.ownerUid,
             bookId = book.id,
             bookTitle = book.title,
             bookCoverColorHex = book.coverColorHex,
@@ -78,6 +80,7 @@ class BookForestRepository(
         elapsedSeconds: Int
     ) {
         val session = ReadingSessionEntity(
+            ownerUid = book.ownerUid,
             bookId = book.id,
             bookTitle = book.title,
             bookCoverColorHex = book.coverColorHex,

@@ -1,15 +1,18 @@
 # BookForest
 
-**BookForest**, kitap okuma alışkanlığını Pomodoro odaklanma seansları ve oyunlaştırılmış bir sanal orman deneyimiyle birleştiren modern bir Android uygulamasıdır.
+**BookForest**, kitap okuma alışkanlığını Pomodoro odaklanma seansları, oyunlaştırılmış bir sanal orman ve arkadaşlık serileriyle birleştiren modern bir Android uygulamasıdır.
 
-Kullanıcı okuduğu kitabı seçer, odaklanma sayacını başlatır ve süre ilerledikçe ekrandaki ağacın **Tohum → Filiz → Fidan → Yetişkin Ağaç** aşamalarından geçerek büyümesini izler. Seans tamamlandığında okuduğu sayfa sayısını girerek hem kitabın ilerleme yüzdesini günceller hem de izometrik ormanına yeni bir ağaç diker.
+Kullanıcı hesabıyla giriş yapar, kitabını ekler, odaklanma sayacını başlatır ve süre ilerledikçe ekrandaki ağacın **Tohum → Filiz → Fidan → Yetişkin Ağaç** aşamalarından geçerek büyümesini izler. Seans tamamlandığında okuduğu sayfa sayısını girerek hem kitabın ilerleme yüzdesini günceller hem de izometrik ormanına yeni bir ağaç diker. Arkadaşlarıyla ortak okuma serisi tutabilir ve bugün henüz okumayan arkadaşlarını anlık bildirimle dürtebilir.
 
 ---
 
 ## Temel Özellikler
 
+- **Hesap Yönetimi (Firebase Auth):**
+  - E-posta ve şifre ile kayıt olma / giriş yapma.
+  - Her kullanıcının kitaplığı, ormanı ve istatistikleri kendi hesabına (`ownerUid`) izole edilir.
 - **Kitaplığım (`Okuduklarım / Okuyacaklarım / Bitirdiklerim`):**
-  - Open Library Search API üzerinden çevrimiçi kitap arama ve tek dokunuşla ekleme.
+  - Open Library Search API üzerinden çevrimiçi kitap arama ve form otomatik doldurma (tür seçimi zorunlu).
   - Kapak rengi, tür ve başlangıç rafı seçimiyle çevrimdışı manuel kitap ekleme.
   - Kitap detay penceresi üzerinden sayfa güncelleme, raf/tür düzenleme, silme ve doğrudan odaklanma başlatma.
 - **Odaklan (Pomodoro):**
@@ -20,6 +23,10 @@ Kullanıcı okuduğu kitabı seçer, odaklanma sayacını başlatır ve süre il
   - Kitap türüne göre farklı ağaç türleri: **Roman → Meşe**, **Bilim Kurgu → Çam**, **Şiir → Kiraz Çiçeği**, **Biyografi → Akçaağaç**, **Seyahatname → Palmiye**, **Akademik → Selvi**.
   - Ağaç sayısı arttıkça genişleyen izometrik arazi: **Seviye 1 (`3×3`) → Seviye 2 (`5×5`) → Seviye 3 (`7×7`)**.
   - Ormandaki herhangi bir ağaca dokunulduğunda o seansın kitap, süre, sayfa ve tarih detayını gösteren alt pencere.
+- **Arkadaşlar & Ortak Seri (Cloud Firestore):**
+  - `BF-XXXX` arkadaş kodu veya e-posta ile arkadaş ekleme ve gelen istekleri yönetme.
+  - Duolingo tarzı **ortak arkadaşlık serisi (`🔥 gün`)** ve arkadaşın bugünkü okuma durumunu canlı izleme.
+  - Bugün henüz okumayan arkadaşı **`Dürt`** butonuyla dürtme ve karşı cihaza gerçek zamanlı Android bildirimi (`NotificationManager`) gönderme.
 - **İstatistikler:**
   - Toplam okunan sayfa, toplam odak süresi, büyütülen ağaç sayısı ve günlük seri (streak).
   - Pazartesi–Pazar haftalık odaklanma bar grafiği.
@@ -31,9 +38,10 @@ Kullanıcı okuduğu kitabı seçer, odaklanma sayacını başlatır ve süre il
 Uygulama **MVVM (Model–View–ViewModel)** mimarisi ve **Unidirectional Data Flow (Tek Yönlü Veri Akışı)** prensibiyle geliştirilmiştir:
 
 - **Dil & UI:** Kotlin, Jetpack Compose, Material 3, Compose `Canvas`
-- **Navigasyon:** Navigation Compose (`NavHost`, 4 sekmeli alt menü)
-- **Durum Yönetimi:** `ViewModel`, `StateFlow`, `Kotlin Coroutines` (`combine`, `stateIn`)
+- **Navigasyon:** Navigation Compose (`NavHost`, 5 sekmeli alt menü)
+- **Durum Yönetimi:** `ViewModel`, `StateFlow`, `Kotlin Coroutines` (`combine`, `flatMapLatest`, `callbackFlow`)
 - **Yerel Veritabanı:** Room (`@Entity`, `@Dao`, `@Database`, KSP kod üreteci)
+- **Bulut & Kimlik Doğrulama:** Firebase Authentication + Cloud Firestore (`SnapshotListener` ile anlık bildirim)
 - **Ağ Katmanı:** Retrofit 2 + Gson (`Open Library Search API`)
 
 ### Proje Klasör Yapısı
@@ -45,23 +53,27 @@ app/src/main/java/com/example/bookforest/
 │   ├── model/
 │   │   └── BookModels.kt              # BookGenre, ReadingStatus, ForestLevel enum'ları
 │   ├── local/
-│   │   ├── BookEntity.kt              # books tablosu
+│   │   ├── BookEntity.kt              # books tablosu (ownerUid ile izole)
 │   │   ├── ReadingSessionEntity.kt    # reading_sessions (ağaç) tablosu
-│   │   ├── BookDao.kt                 # Kitap CRUD sorguları
-│   │   ├── ReadingSessionDao.kt       # Seans ekleme/listeleme sorguları
-│   │   └── BookForestDatabase.kt      # Singleton Room DB + başlangıç verisi
+│   │   ├── BookDao.kt                 # Kullanıcı bazlı kitap CRUD sorguları
+│   │   ├── ReadingSessionDao.kt       # Kullanıcı bazlı seans sorguları
+│   │   └── BookForestDatabase.kt      # Singleton Room DB
 │   ├── remote/
 │   │   ├── OpenLibraryDto.kt          # API JSON modelleri ve tür eşleştirme
 │   │   ├── OpenLibraryApi.kt          # Retrofit search.json arayüzü
 │   │   └── RetrofitClient.kt          # Retrofit + Gson istemcisi
+│   ├── social/
+│   │   ├── SocialModels.kt            # Kullanıcı profili, arkadaş ve istek modelleri
+│   │   ├── NudgeNotificationHelper.kt # Android yüksek öncelikli dürtme bildirimi
+│   │   └── SocialRepository.kt        # Firebase Auth + Firestore arkadaş/seri/dürtme servisi
 │   └── repository/
-│       └── BookForestRepository.kt    # Room ve API arası tek veri kaynağı
+│       └── BookForestRepository.kt    # Room ve Open Library API arası veri köprüsü
 └── ui/
     ├── theme/                         # Color.kt, Type.kt, Theme.kt
     ├── viewmodel/                     # BookForestUiState, ViewModel, Factory
     ├── components/                    # BookCoverCard, TreeIllustrations, IsometricForestCanvas
-    ├── screens/                       # LibraryScreen, FocusScreen, ForestScreen, StatsScreen
-    └── navigation/                    # BookForestApp (NavHost + BottomBar)
+    ├── screens/                       # LoginScreen, LibraryScreen, FocusScreen, ForestScreen, FriendsScreen, StatsScreen
+    └── navigation/                    # BookForestApp (Giriş kontrolü + 5 sekmeli NavHost)
 ```
 
 ---
@@ -72,10 +84,10 @@ app/src/main/java/com/example/bookforest/
    ```bash
    git clone <REPO_URL>
    ```
-2. **Android Studio** ile `BookForest` klasörünü açın.
-3. Gradle senkronizasyonunun (**Sync Project with Gradle Files**) tamamlanmasını bekleyin.
+2. `app/google-services.json.example` dosyasını örnek alarak kendi Firebase projenizden indirdiğiniz `google-services.json` dosyasını `app/` klasörüne yerleştirin *(paket adı: `com.example.bookforest`; gerçek `app/google-services.json` dosyası güvenlik nedeniyle `.gitignore` ile hariç tutulmuştur)*.
+3. **Android Studio** ile `BookForest` klasörünü açın ve **Sync Project with Gradle Files** tamamlanmasını bekleyin.
 4. Minimum **API 24 (Android 7.0)** emülatör veya fiziksel Android cihaz seçip **Run (`▶`)** butonuna basın.
 
 ### Güvenlik ve API Notu
-- Kitap arama özelliği ücretsiz ve anahtarsız **Open Library Search API** (`https://openlibrary.org/search.json`) kullanır; projede herhangi bir API anahtarı veya gizli kimlik bilgisi saklanmaz.
-- Uygulama ilk açılışta örnek kitaplar ve seanslarla başlar; internet bağlantısı olmadan da Room veritabanı üzerinden tüm temel özellikler çalışır.
+- Kitap arama özelliği ücretsiz ve anahtarsız **Open Library Search API** (`https://openlibrary.org/search.json`) kullanır.
+- Kullanıcı hesapları ve arkadaşlık verileri Firebase Authentication ve Cloud Firestore üzerinde yönetilir.

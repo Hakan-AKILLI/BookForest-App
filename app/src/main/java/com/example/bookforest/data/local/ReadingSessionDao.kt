@@ -9,15 +9,9 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ReadingSessionDao {
 
-    @Query("SELECT * FROM reading_sessions ORDER BY createdAt DESC")
-    fun getAllSessions(): Flow<List<ReadingSessionEntity>>
+    @Query("SELECT * FROM reading_sessions WHERE ownerUid = :ownerUid ORDER BY createdAt DESC")
+    fun getSessionsForUser(ownerUid: String): Flow<List<ReadingSessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: ReadingSessionEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSessions(sessions: List<ReadingSessionEntity>)
-
-    @Query("SELECT COUNT(*) FROM reading_sessions")
-    suspend fun getSessionCount(): Int
 }

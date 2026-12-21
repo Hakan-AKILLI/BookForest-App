@@ -8,52 +8,80 @@ import com.example.bookforest.data.model.BookGenre
 import com.example.bookforest.data.model.ForestLevel
 import com.example.bookforest.data.model.ReadingStatus
 import com.example.bookforest.data.repository.BookForestRepository
+import com.example.bookforest.data.social.FriendCardItem
+import com.example.bookforest.data.social.SocialRepository
+import com.example.bookforest.data.social.SocialUiState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BookForestViewModel(
-    private val repository: BookForestRepository
+    private val repository: BookForestRepository,
+    private val socialRepository: SocialRepository
 ) : ViewModel() {
 
+    private val currentUidFlow = MutableStateFlow(socialRepository.currentUid())
     private val timerState = MutableStateFlow(FocusTimerState())
     private val searchState = MutableStateFlow(RemoteSearchState())
     private val levelUpMessage = MutableStateFlow<String?>(null)
+    private val socialState = MutableStateFlow(
+        SocialUiState(isLoggedIn = socialRepository.isSignedIn())
+    )
 
     private var timerJob: Job? = null
     private var searchJob: Job? = null
+    private var socialJob: Job? = null
+
+    private val localDataFlow = currentUidFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) {
+            flowOf(emptyList<BookEntity>() to emptyList<ReadingSessionEntity>())
+        } else {
+            combine(
+                repository.getBooksForUser(uid),
+                repository.getSessionsForUser(uid)
+            ) { books, sessions -> books to sessions }
+        }
+    }
 
     val uiState: StateFlow<BookForestUiState> = combine(
-        repository.allBooks,
-        repository.allSessions,
+        localDataFlow,
         timerState,
         searchState,
+        socialState,
         levelUpMessage
-    ) { books, sessions, timer, search, levelMsg ->
+    ) { (books, sessions), timer, search, social, levelMsg ->
         BookForestUiState(
             books = books,
             sessions = sessions,
             timer = timer,
             stats = calculateStats(sessions),
             search = search,
+            social = social,
             lastLevelUpMessage = levelMsg
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = BookForestUiState()
+        initialValue = BookForestUiState(
+            social = SocialUiState(isLoggedIn = socialRepository.isSignedIn())
+        )
     )
 
     init {
-        viewModelScope.launch {
-            repository.initializeSeedData()
+        if (socialRepository.isSignedIn()) {
+            startObservingSocial()
         }
     }
 
@@ -65,6 +93,7 @@ class BookForestViewModel(
         status: ReadingStatus,
         coverColorHex: Long
     ) {
+        val uid = currentUidFlow.value ?: return
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
 
@@ -75,6 +104,7 @@ class BookForestViewModel(
         viewModelScope.launch {
             val insertedId = repository.addBook(
                 BookEntity(
+                    ownerUid = uid,
                     title = cleanTitle,
                     author = cleanAuthor,
                     totalPages = safeTotalPages,
@@ -272,6 +302,149 @@ class BookForestViewModel(
                 levelUpMessage.value =
                     "Tebrikler! Ormanın Seviye ${newLevel.levelNumber} · ${newLevel.title} (${newLevel.gridSize}×${newLevel.gridSize}) seviyesine genişledi!"
             }
+            val updatedStreak = if (currentState.stats.hasReadToday) {
+                currentState.stats.currentStreakDays
+            } else {
+                currentState.stats.currentStreakDays + 1
+            }
+            socialRepository.syncMyReadingProgress(
+                healthyTreeCount = oldHealthyCount + 1,
+                currentStreakDays = updatedStreak,
+                forestLevelTitle = "Seviye ${newLevel.levelNumber} · ${newLevel.title}",
+                completedSessionToday = true
+            )
+        }
+    }
+
+    fun signIn(email: String, password: String) {
+        if (email.isBlank() || password.isBlank()) {
+            socialState.update { it.copy(authError = "Lütfen e-posta ve şifre gir.") }
+            return
+        }
+        socialState.update { it.copy(isAuthLoading = true, authError = null) }
+        viewModelScope.launch {
+            socialRepository.signIn(email, password)
+                .onSuccess {
+                    currentUidFlow.value = socialRepository.currentUid()
+                    timerState.value = FocusTimerState()
+                    socialState.update { it.copy(isLoggedIn = true, isAuthLoading = false, authError = null) }
+                    startObservingSocial()
+                }
+                .onFailure { err ->
+                    socialState.update { it.copy(isAuthLoading = false, authError = err.message) }
+                }
+        }
+    }
+
+    fun signUp(displayName: String, email: String, password: String) {
+        if (displayName.isBlank() || email.isBlank() || password.length < 6) {
+            socialState.update {
+                it.copy(authError = "Ad soyad, geçerli e-posta ve en az 6 karakterli şifre gir.")
+            }
+            return
+        }
+        socialState.update { it.copy(isAuthLoading = true, authError = null) }
+        viewModelScope.launch {
+            socialRepository.signUp(displayName, email, password)
+                .onSuccess {
+                    currentUidFlow.value = socialRepository.currentUid()
+                    timerState.value = FocusTimerState()
+                    socialState.update { it.copy(isLoggedIn = true, isAuthLoading = false, authError = null) }
+                    startObservingSocial()
+                }
+                .onFailure { err ->
+                    socialState.update { it.copy(isAuthLoading = false, authError = err.message) }
+                }
+        }
+    }
+
+    fun signOut() {
+        timerJob?.cancel()
+        searchJob?.cancel()
+        socialJob?.cancel()
+        socialRepository.signOut()
+        currentUidFlow.value = null
+        timerState.value = FocusTimerState()
+        searchState.value = RemoteSearchState()
+        levelUpMessage.value = null
+        socialState.value = SocialUiState(isLoggedIn = false)
+    }
+
+    fun sendFriendRequest(codeOrEmail: String) {
+        socialState.update { it.copy(isActionLoading = true, actionError = null, actionMessage = null) }
+        viewModelScope.launch {
+            socialRepository.sendFriendRequest(codeOrEmail)
+                .onSuccess { msg ->
+                    socialState.update { it.copy(isActionLoading = false, actionMessage = msg) }
+                }
+                .onFailure { err ->
+                    socialState.update { it.copy(isActionLoading = false, actionError = err.message) }
+                }
+        }
+    }
+
+    fun acceptFriendRequest(pairId: String) {
+        viewModelScope.launch {
+            socialRepository.acceptFriendRequest(pairId)
+                .onSuccess {
+                    socialState.update { it.copy(actionMessage = "Arkadaşlık isteği kabul edildi!", actionError = null) }
+                }
+                .onFailure { err ->
+                    socialState.update { it.copy(actionError = err.message) }
+                }
+        }
+    }
+
+    fun removeFriendship(pairId: String) {
+        viewModelScope.launch {
+            socialRepository.removeFriendship(pairId)
+                .onFailure { err ->
+                    socialState.update { it.copy(actionError = err.message) }
+                }
+        }
+    }
+
+    fun nudgeFriend(friend: FriendCardItem) {
+        val senderName = socialState.value.currentUser?.displayName ?: "Arkadaşın"
+        viewModelScope.launch {
+            socialRepository.sendNudge(friend, senderName)
+                .onSuccess {
+                    socialState.update {
+                        it.copy(actionMessage = "${friend.displayName} dürtüldü! Bildirim gönderildi.", actionError = null)
+                    }
+                }
+                .onFailure { err ->
+                    socialState.update { it.copy(actionError = err.message) }
+                }
+        }
+    }
+
+    fun clearSocialMessages() {
+        socialState.update { it.copy(authError = null, actionMessage = null, actionError = null) }
+    }
+
+    private fun startObservingSocial() {
+        val uid = socialRepository.currentUid() ?: return
+        socialJob?.cancel()
+        socialJob = viewModelScope.launch {
+            val initialSessions = repository.getSessionsForUser(uid).first()
+            val initialStats = calculateStats(initialSessions)
+            socialRepository.syncMyReadingProgress(
+                healthyTreeCount = initialStats.healthyTreeCount,
+                currentStreakDays = initialStats.currentStreakDays,
+                forestLevelTitle = "Seviye ${initialStats.forestLevel.levelNumber} · ${initialStats.forestLevel.title}",
+                completedSessionToday = initialStats.hasReadToday
+            )
+            socialRepository.observeSocialData(uid).collect { (profile, friends, incoming) ->
+                socialState.update { current ->
+                    current.copy(
+                        isLoggedIn = true,
+                        currentUser = profile,
+                        friends = friends,
+                        incomingRequests = incoming
+                    )
+                }
+            }
         }
     }
 
@@ -363,5 +536,6 @@ class BookForestViewModel(
         super.onCleared()
         timerJob?.cancel()
         searchJob?.cancel()
+        socialJob?.cancel()
     }
 }
