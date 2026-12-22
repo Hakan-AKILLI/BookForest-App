@@ -1,5 +1,9 @@
 package com.example.bookforest.data.social
 
+import com.example.bookforest.data.local.BookEntity
+import com.example.bookforest.data.local.ReadingSessionEntity
+import com.example.bookforest.data.model.BookGenre
+import com.example.bookforest.data.model.ReadingStatus
 import com.google.android.gms.tasks.Task
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -9,6 +13,7 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -47,7 +52,7 @@ class SocialRepository(
                     uid = user.uid,
                     displayName = fallbackName,
                     email = cleanEmail,
-                    friendCode = generateFriendCode()
+                    friendCode = generateUniqueFriendCode()
                 )
                 usersCollection.document(user.uid).set(profile).awaitTask()
             }
@@ -65,7 +70,7 @@ class SocialRepository(
                 uid = user.uid,
                 displayName = cleanName,
                 email = cleanEmail,
-                friendCode = generateFriendCode()
+                friendCode = generateUniqueFriendCode()
             )
             usersCollection.document(user.uid).set(profile).awaitTask()
         }
@@ -339,7 +344,7 @@ class SocialRepository(
             if (completedSessionToday) {
                 userUpdates["lastReadDate"] = today
             }
-            usersCollection.document(myUid).update(userUpdates).awaitTask()
+            usersCollection.document(myUid).set(userUpdates, SetOptions.merge()).awaitTask()
 
             if (!completedSessionToday) return@runCatching
 
@@ -373,8 +378,118 @@ class SocialRepository(
         }
     }
 
-    private fun generateFriendCode(): String {
-        return "BF-${(1000..9999).random()}"
+    suspend fun pullCloudLibrary(
+        uid: String
+    ): Pair<List<Pair<BookEntity, Boolean>>, List<ReadingSessionEntity>>? {
+        return runCatching {
+            val userDoc = usersCollection.document(uid)
+            val bookDocs = userDoc.collection("books").get().awaitTask().documents
+            val sessionDocs = userDoc.collection("sessions").get().awaitTask().documents
+
+            val cloudBooks = bookDocs.mapNotNull { doc ->
+                val createdAt = doc.getLong("createdAt") ?: doc.id.toLongOrNull() ?: return@mapNotNull null
+                val isDeleted = doc.getBoolean("isDeleted") ?: false
+                val title = doc.getString("title").orEmpty()
+                if (!isDeleted && title.isBlank()) return@mapNotNull null
+                BookEntity(
+                    ownerUid = uid,
+                    title = title,
+                    author = doc.getString("author") ?: "Bilinmeyen Yazar",
+                    totalPages = (doc.getLong("totalPages") ?: 1L).toInt(),
+                    currentPage = (doc.getLong("currentPage") ?: 0L).toInt(),
+                    genre = doc.getString("genre") ?: BookGenre.ROMAN.name,
+                    status = doc.getString("status") ?: ReadingStatus.READING.name,
+                    coverColorHex = doc.getLong("coverColorHex") ?: 0xFF7E3535L,
+                    createdAt = createdAt
+                ) to isDeleted
+            }
+
+            val cloudSessions = sessionDocs.mapNotNull { doc ->
+                val createdAt = doc.getLong("createdAt") ?: doc.id.toLongOrNull() ?: return@mapNotNull null
+                val bookTitle = doc.getString("bookTitle") ?: return@mapNotNull null
+                ReadingSessionEntity(
+                    ownerUid = uid,
+                    bookId = null,
+                    bookTitle = bookTitle,
+                    bookCoverColorHex = doc.getLong("bookCoverColorHex") ?: 0xFF7E3535L,
+                    genre = doc.getString("genre") ?: BookGenre.ROMAN.name,
+                    durationMinutes = (doc.getLong("durationMinutes") ?: 0L).toInt(),
+                    durationSeconds = (doc.getLong("durationSeconds") ?: 0L).toInt(),
+                    pagesRead = (doc.getLong("pagesRead") ?: 0L).toInt(),
+                    isWithered = doc.getBoolean("isWithered") ?: false,
+                    createdAt = createdAt
+                )
+            }
+
+            cloudBooks to cloudSessions
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+        }.getOrNull()
+    }
+
+    fun upsertCloudBook(book: BookEntity) {
+        val uid = book.ownerUid.ifBlank { currentUid().orEmpty() }
+        if (uid.isBlank()) return
+        val data = mapOf(
+            "ownerUid" to uid,
+            "title" to book.title,
+            "author" to book.author,
+            "totalPages" to book.totalPages,
+            "currentPage" to book.currentPage,
+            "genre" to book.genre,
+            "status" to book.status,
+            "coverColorHex" to book.coverColorHex,
+            "createdAt" to book.createdAt,
+            "isDeleted" to false
+        )
+        usersCollection.document(uid)
+            .collection("books")
+            .document(book.createdAt.toString())
+            .set(data)
+    }
+
+    fun deleteCloudBook(book: BookEntity) {
+        val uid = book.ownerUid.ifBlank { currentUid().orEmpty() }
+        if (uid.isBlank()) return
+        usersCollection.document(uid)
+            .collection("books")
+            .document(book.createdAt.toString())
+            .set(mapOf("createdAt" to book.createdAt, "isDeleted" to true), SetOptions.merge())
+    }
+
+    fun upsertCloudSession(session: ReadingSessionEntity) {
+        val uid = session.ownerUid.ifBlank { currentUid().orEmpty() }
+        if (uid.isBlank()) return
+        val data = mapOf(
+            "ownerUid" to uid,
+            "bookTitle" to session.bookTitle,
+            "bookCoverColorHex" to session.bookCoverColorHex,
+            "genre" to session.genre,
+            "durationMinutes" to session.durationMinutes,
+            "durationSeconds" to session.durationSeconds,
+            "pagesRead" to session.pagesRead,
+            "isWithered" to session.isWithered,
+            "createdAt" to session.createdAt
+        )
+        usersCollection.document(uid)
+            .collection("sessions")
+            .document(session.createdAt.toString())
+            .set(data)
+    }
+
+    private suspend fun generateUniqueFriendCode(): String {
+        repeat(5) {
+            val candidate = "BF-${(1000..9999).random()}"
+            val exists = usersCollection
+                .whereEqualTo("friendCode", candidate)
+                .limit(1)
+                .get()
+                .awaitTask()
+                .documents
+                .isNotEmpty()
+            if (!exists) return candidate
+        }
+        return "BF-${(10000..99999).random()}"
     }
 
     private fun todayKey(): String {

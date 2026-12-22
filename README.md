@@ -8,9 +8,9 @@ Kullanıcı hesabıyla giriş yapar, kitabını ekler, odaklanma sayacını baş
 
 ## Temel Özellikler
 
-- **Hesap Yönetimi (Firebase Auth):**
+- **Hesap Yönetimi ve Bulut Eşitleme (Firebase Auth + Firestore):**
   - E-posta ve şifre ile kayıt olma / giriş yapma.
-  - Her kullanıcının kitaplığı, ormanı ve istatistikleri kendi hesabına (`ownerUid`) izole edilir.
+  - Her kullanıcının kitaplığı, ormanı ve istatistikleri hem yerel **Room** veritabanında (`ownerUid` ile izole, çevrimdışı çalışmaya uygun) hem de **Cloud Firestore** (`users/{uid}/books` ve `sessions`) üzerinde senkronize tutulur; farklı bir cihazdan giriş yapıldığında veriler otomatik geri yüklenir.
 - **Kitaplığım (`Okuduklarım / Okuyacaklarım / Bitirdiklerim`):**
   - Open Library Search API üzerinden çevrimiçi kitap arama ve form otomatik doldurma (tür seçimi zorunlu).
   - Kapak rengi, tür ve başlangıç rafı seçimiyle çevrimdışı manuel kitap ekleme.
@@ -21,7 +21,7 @@ Kullanıcı hesabıyla giriş yapar, kitabını ekler, odaklanma sayacını baş
   - Erken çıkışta onay penceresi ve ormana "kurumuş ağaç" olarak kaydedilen odak motivasyonu.
 - **Ormanım (İzometrik Arazi & Oyunlaştırma):**
   - Kitap türüne göre farklı ağaç türleri: **Roman → Meşe**, **Bilim Kurgu → Çam**, **Şiir → Kiraz Çiçeği**, **Biyografi → Akçaağaç**, **Seyahatname → Palmiye**, **Akademik → Selvi**.
-  - Ağaç sayısı arttıkça genişleyen izometrik arazi: **Seviye 1 (`3×3`) → Seviye 2 (`5×5`) → Seviye 3 (`7×7`)**.
+  - Sabit **`13×13` (169 kare)** izometrik arazi üzerinde merkezden dışa doğru halka halka büyüyen orman yerleşimi, parmak hareketleriyle yakınlaştırma/gezinme (`pinch-to-zoom & pan`) ve büyütülen canlı ağaç sayısına göre **5 kademeli seviye sistemi** (**Tohum Bahçesi → Filiz Korusu → Genç Orman → Gür Orman → Kadim Orman**).
   - Ormandaki herhangi bir ağaca dokunulduğunda o seansın kitap, süre, sayfa ve tarih detayını gösteren alt pencere.
 - **Arkadaşlar & Ortak Seri (Cloud Firestore):**
   - `BF-XXXX` arkadaş kodu veya e-posta ile arkadaş ekleme ve gelen istekleri yönetme.
@@ -82,7 +82,7 @@ app/src/main/java/com/example/bookforest/
 
 1. Depoyu klonlayın veya ZIP olarak indirip çıkarın:
    ```bash
-   git clone <REPO_URL>
+   git clone https://github.com/Hakan-AKILLI/BookForest-App.git
    ```
 2. `app/google-services.json.example` dosyasını örnek alarak kendi Firebase projenizden indirdiğiniz `google-services.json` dosyasını `app/` klasörüne yerleştirin *(paket adı: `com.example.bookforest`; gerçek `app/google-services.json` dosyası güvenlik nedeniyle `.gitignore` ile hariç tutulmuştur)*.
 3. **Android Studio** ile `BookForest` klasörünü açın ve **Sync Project with Gradle Files** tamamlanmasını bekleyin.

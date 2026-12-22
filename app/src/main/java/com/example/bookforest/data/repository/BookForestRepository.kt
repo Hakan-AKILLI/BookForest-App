@@ -7,8 +7,10 @@ import com.example.bookforest.data.model.ReadingStatus
 import com.example.bookforest.data.remote.BookSearchResult
 import com.example.bookforest.data.remote.OpenLibraryApi
 import com.example.bookforest.data.remote.toSearchResult
+import com.example.bookforest.data.social.SocialRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class BookForestRepository(
     private val database: BookForestDatabase,
@@ -42,7 +44,7 @@ class BookForestRepository(
         durationMinutes: Int,
         durationSeconds: Int,
         pagesRead: Int
-    ) {
+    ): Pair<ReadingSessionEntity, BookEntity> {
         val safePages = pagesRead.coerceAtLeast(0)
         val session = ReadingSessionEntity(
             ownerUid = book.ownerUid,
@@ -67,18 +69,18 @@ class BookForestRepository(
             book.status == ReadingStatus.TO_READ.name -> ReadingStatus.READING.name
             else -> book.status
         }
-        bookDao.updateBook(
-            book.copy(
-                currentPage = newCurrentPage,
-                status = newStatus
-            )
+        val updatedBook = book.copy(
+            currentPage = newCurrentPage,
+            status = newStatus
         )
+        bookDao.updateBook(updatedBook)
+        return session to updatedBook
     }
 
     suspend fun recordWitheredSession(
         book: BookEntity,
         elapsedSeconds: Int
-    ) {
+    ): ReadingSessionEntity {
         val session = ReadingSessionEntity(
             ownerUid = book.ownerUid,
             bookId = book.id,
@@ -91,6 +93,53 @@ class BookForestRepository(
             isWithered = true
         )
         sessionDao.insertSession(session)
+        return session
+    }
+
+    suspend fun syncWithCloud(uid: String, socialRepository: SocialRepository) {
+        val (cloudBooks, cloudSessions) = socialRepository.pullCloudLibrary(uid) ?: return
+        val localBooksByKey = bookDao.getBooksForUser(uid).first().associateBy { it.createdAt }
+        val cloudBookKeys = cloudBooks.map { (book, _) -> book.createdAt }.toSet()
+
+        cloudBooks.forEach { (cloudBook, isDeleted) ->
+            val local = localBooksByKey[cloudBook.createdAt]
+            if (isDeleted) {
+                if (local != null) bookDao.deleteBook(local)
+            } else if (local == null) {
+                bookDao.insertBook(cloudBook.copy(id = 0, ownerUid = uid))
+            } else if (
+                local.currentPage != cloudBook.currentPage ||
+                local.status != cloudBook.status ||
+                local.genre != cloudBook.genre
+            ) {
+                bookDao.updateBook(
+                    local.copy(
+                        currentPage = cloudBook.currentPage,
+                        status = cloudBook.status,
+                        genre = cloudBook.genre
+                    )
+                )
+            }
+        }
+        localBooksByKey.values.forEach { local ->
+            if (local.createdAt !in cloudBookKeys) {
+                socialRepository.upsertCloudBook(local)
+            }
+        }
+
+        val localSessionsByKey = sessionDao.getSessionsForUser(uid).first().associateBy { it.createdAt }
+        val cloudSessionKeys = cloudSessions.map { it.createdAt }.toSet()
+
+        cloudSessions.forEach { cloudSession ->
+            if (cloudSession.createdAt !in localSessionsByKey) {
+                sessionDao.insertSession(cloudSession.copy(id = 0, ownerUid = uid))
+            }
+        }
+        localSessionsByKey.values.forEach { local ->
+            if (local.createdAt !in cloudSessionKeys) {
+                socialRepository.upsertCloudSession(local)
+            }
+        }
     }
 
     suspend fun searchRemoteBooks(query: String): Result<List<BookSearchResult>> {

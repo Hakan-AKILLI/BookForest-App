@@ -143,7 +143,11 @@ fun FocusScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Odaklanmak için önce Kitaplığım'dan bir kitap ekle",
+                        text = if (uiState.books.isEmpty()) {
+                            "Odaklanmak için önce Kitaplığım'dan bir kitap ekle"
+                        } else {
+                            "Aktif okuduğun kitap kalmadı! Odaklanmak için yeni bir kitap ekle"
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center
                     )
@@ -286,7 +290,7 @@ fun FocusScreen(
 
     if (showBookPicker) {
         BookPickerBottomSheet(
-            books = uiState.books,
+            books = uiState.focusableBooks,
             selectedBookId = activeBook?.id,
             onSelect = { bookId ->
                 onSelectBook(bookId)
@@ -690,7 +694,7 @@ private fun SessionCompleteDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false)
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),

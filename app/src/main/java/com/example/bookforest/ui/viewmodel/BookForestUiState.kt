@@ -94,13 +94,17 @@ data class BookForestUiState(
     val social: SocialUiState = SocialUiState(),
     val lastLevelUpMessage: String? = null
 ) {
+    val focusableBooks: List<BookEntity>
+        get() = books.filter { it.statusEnum != ReadingStatus.FINISHED }
+
     val activeFocusBook: BookEntity?
         get() {
+            val available = focusableBooks
             val selected = timer.selectedBookId?.let { id ->
-                books.firstOrNull { it.id == id }
+                available.firstOrNull { it.id == id }
             }
             return selected
-                ?: books.firstOrNull { it.statusEnum == ReadingStatus.READING }
-                ?: books.firstOrNull()
+                ?: available.firstOrNull { it.statusEnum == ReadingStatus.READING }
+                ?: available.firstOrNull()
         }
 }

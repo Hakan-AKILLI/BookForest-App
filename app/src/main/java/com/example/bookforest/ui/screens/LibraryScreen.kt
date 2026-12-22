@@ -467,7 +467,7 @@ private fun AddBookBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
                     Text(
-                        text = "Kitap veya yazar ara (örn. Dostoyevski)",
+                        text = "Kitap veya yazar ara",
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -516,7 +516,7 @@ private fun AddBookBottomSheet(
             if (searchState.isLoading || searchState.results.isNotEmpty() || searchState.errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "OPEN LIBRARY SONUÇLARI",
+                    text = "Bulunan kitaplar",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextSecondary,
@@ -756,7 +756,7 @@ private fun AddBookBottomSheet(
                 val isErrorHighlight = validationError != null
                 Text(
                     text = if (filledFromApiMissingGenre) {
-                        "API bu kitap için tür döndürmedi. Ağacını belirlemek için tür seçmelisin."
+                        "Bu kitap için bir tür belirleymemdik. Ağacını belirlemek için tür seçmelisin."
                     } else {
                         "Kitap eklemek için ağacını belirleyecek bir tür seç."
                     },
@@ -1131,31 +1131,36 @@ private fun BookDetailBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(
-                onClick = { onFocusWithBook(buildUpdatedBook()) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ForestGreen,
-                    contentColor = Color.White
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Bu Kitapla Odaklan",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            val canFocusBook = selectedStatus != ReadingStatus.FINISHED &&
+                (book.totalPages <= 0 || editedPage < book.totalPages)
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (canFocusBook) {
+                Button(
+                    onClick = { onFocusWithBook(buildUpdatedBook()) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ForestGreen,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Bu Kitapla Odaklan",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

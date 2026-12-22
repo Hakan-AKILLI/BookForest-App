@@ -210,7 +210,7 @@ fun ForestScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Detay görmek için ormandaki bir ağaca dokun",
+            text = "Detay için ağaca dokununun",
             color = TextSecondary,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
@@ -282,7 +282,7 @@ private fun ForestExpansionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Orman genişliyor",
+                    text = "Orman Seviyesi (${forestLevel.levelNumber}/5)",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Surface(
@@ -338,9 +338,9 @@ private fun ForestExpansionCard(
 
             Text(
                 text = if (target != null) {
-                    "$healthyTreeCount / $target ağaç · $remaining ağaç sonra yeni arazi açılır"
+                    "$healthyTreeCount / $target canlı ağaç · $remaining ağaç sonra Seviye ${forestLevel.levelNumber + 1}"
                 } else {
-                    "$healthyTreeCount ağaç · En büyük 7×7 orman arazisi açık!"
+                    "$healthyTreeCount canlı ağaç · En yüksek seviye olan Kadim Orman'a ulaştın!"
                 },
                 color = TextSecondary,
                 fontSize = 13.sp

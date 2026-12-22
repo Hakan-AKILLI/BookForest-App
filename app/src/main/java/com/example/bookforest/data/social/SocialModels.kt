@@ -8,7 +8,7 @@ data class UserProfile(
     val lastReadDate: String = "",
     val healthyTreeCount: Int = 0,
     val currentStreakDays: Int = 0,
-    val forestLevelTitle: String = "Seviye 1 · Filiz Arayış"
+    val forestLevelTitle: String = "Seviye 1 · Tohum Bahçesi"
 )
 
 data class FriendCardItem(

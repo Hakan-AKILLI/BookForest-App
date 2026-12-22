@@ -102,18 +102,18 @@ class BookForestViewModel(
         val initialPage = if (status == ReadingStatus.FINISHED) safeTotalPages else 0
 
         viewModelScope.launch {
-            val insertedId = repository.addBook(
-                BookEntity(
-                    ownerUid = uid,
-                    title = cleanTitle,
-                    author = cleanAuthor,
-                    totalPages = safeTotalPages,
-                    currentPage = initialPage,
-                    genre = genre.name,
-                    status = status.name,
-                    coverColorHex = coverColorHex
-                )
+            val newBook = BookEntity(
+                ownerUid = uid,
+                title = cleanTitle,
+                author = cleanAuthor,
+                totalPages = safeTotalPages,
+                currentPage = initialPage,
+                genre = genre.name,
+                status = status.name,
+                coverColorHex = coverColorHex
             )
+            val insertedId = repository.addBook(newBook)
+            socialRepository.upsertCloudBook(newBook.copy(id = insertedId))
             if (status == ReadingStatus.READING && !timerState.value.hasStarted) {
                 timerState.update { it.copy(selectedBookId = insertedId) }
             }
@@ -123,12 +123,14 @@ class BookForestViewModel(
     fun updateBook(book: BookEntity) {
         viewModelScope.launch {
             repository.updateBook(book)
+            socialRepository.upsertCloudBook(book)
         }
     }
 
     fun deleteBook(book: BookEntity) {
         viewModelScope.launch {
             repository.deleteBook(book)
+            socialRepository.deleteCloudBook(book)
             if (timerState.value.selectedBookId == book.id && !timerState.value.hasStarted) {
                 timerState.update { it.copy(selectedBookId = null) }
             }
@@ -264,10 +266,11 @@ class BookForestViewModel(
 
         if (activeBook != null && elapsed > 0) {
             viewModelScope.launch {
-                repository.recordWitheredSession(
+                val withered = repository.recordWitheredSession(
                     book = activeBook,
                     elapsedSeconds = elapsed
                 )
+                socialRepository.upsertCloudSession(withered)
             }
         }
     }
@@ -292,15 +295,17 @@ class BookForestViewModel(
         if (activeBook == null) return
 
         viewModelScope.launch {
-            repository.recordCompletedSession(
+            val (savedSession, updatedBook) = repository.recordCompletedSession(
                 book = activeBook,
                 durationMinutes = duration.recordedMinutes,
                 durationSeconds = duration.totalSeconds,
                 pagesRead = pagesRead
             )
+            socialRepository.upsertCloudSession(savedSession)
+            socialRepository.upsertCloudBook(updatedBook)
             if (newLevel.levelNumber > oldLevel.levelNumber) {
                 levelUpMessage.value =
-                    "Tebrikler! Ormanın Seviye ${newLevel.levelNumber} · ${newLevel.title} (${newLevel.gridSize}×${newLevel.gridSize}) seviyesine genişledi!"
+                    "Tebrikler! Ormanın Seviye ${newLevel.levelNumber} · ${newLevel.title} seviyesine yükseldi!"
             }
             val updatedStreak = if (currentState.stats.hasReadToday) {
                 currentState.stats.currentStreakDays
@@ -427,14 +432,19 @@ class BookForestViewModel(
         val uid = socialRepository.currentUid() ?: return
         socialJob?.cancel()
         socialJob = viewModelScope.launch {
-            val initialSessions = repository.getSessionsForUser(uid).first()
-            val initialStats = calculateStats(initialSessions)
-            socialRepository.syncMyReadingProgress(
-                healthyTreeCount = initialStats.healthyTreeCount,
-                currentStreakDays = initialStats.currentStreakDays,
-                forestLevelTitle = "Seviye ${initialStats.forestLevel.levelNumber} · ${initialStats.forestLevel.title}",
-                completedSessionToday = initialStats.hasReadToday
-            )
+            launch {
+                repository.syncWithCloud(uid, socialRepository)
+                val syncedSessions = repository.getSessionsForUser(uid).first()
+                if (syncedSessions.isNotEmpty()) {
+                    val syncedStats = calculateStats(syncedSessions)
+                    socialRepository.syncMyReadingProgress(
+                        healthyTreeCount = syncedStats.healthyTreeCount,
+                        currentStreakDays = syncedStats.currentStreakDays,
+                        forestLevelTitle = "Seviye ${syncedStats.forestLevel.levelNumber} · ${syncedStats.forestLevel.title}",
+                        completedSessionToday = syncedStats.hasReadToday
+                    )
+                }
+            }
             socialRepository.observeSocialData(uid).collect { (profile, friends, incoming) ->
                 socialState.update { current ->
                     current.copy(

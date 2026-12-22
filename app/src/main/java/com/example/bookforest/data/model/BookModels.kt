@@ -34,18 +34,21 @@ enum class ReadingStatus(val displayName: String) {
 enum class ForestLevel(
     val levelNumber: Int,
     val title: String,
-    val gridSize: Int,
     val nextLevelTarget: Int?
 ) {
-    LEVEL_1(1, "Filiz Arayış", 3, 7),
-    LEVEL_2(2, "Genç Orman", 5, 19),
-    LEVEL_3(3, "Kadim Orman", 7, null);
+    LEVEL_1(1, "Tohum Bahçesi", 3),
+    LEVEL_2(2, "Filiz Korusu", 8),
+    LEVEL_3(3, "Genç Orman", 15),
+    LEVEL_4(4, "Gür Orman", 25),
+    LEVEL_5(5, "Kadim Orman", null);
 
     companion object {
         fun fromHealthyTreeCount(count: Int): ForestLevel {
             return when {
-                count >= 19 -> LEVEL_3
-                count >= 7 -> LEVEL_2
+                count >= 25 -> LEVEL_5
+                count >= 15 -> LEVEL_4
+                count >= 8 -> LEVEL_3
+                count >= 3 -> LEVEL_2
                 else -> LEVEL_1
             }
         }

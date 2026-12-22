@@ -54,7 +54,7 @@ class NudgeNotificationHelper(private val context: Context) {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_tree)
             .setContentTitle("$fromName seni dürttü!")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
