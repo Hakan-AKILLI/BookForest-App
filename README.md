@@ -41,7 +41,7 @@ Uygulama **MVVM (Model–View–ViewModel)** mimarisi ve **Unidirectional Data F
 - **Navigasyon:** Navigation Compose (`NavHost`, 5 sekmeli alt menü)
 - **Durum Yönetimi:** `ViewModel`, `StateFlow`, `Kotlin Coroutines` (`combine`, `flatMapLatest`, `callbackFlow`)
 - **Yerel Veritabanı:** Room (`@Entity`, `@Dao`, `@Database`, KSP kod üreteci)
-- **Bulut & Kimlik Doğrulama:** Firebase Authentication + Cloud Firestore (`SnapshotListener` ile anlık bildirim)
+- **Bulut & Kimlik Doğrulama:** Firebase Authentication + Cloud Firestore (`SnapshotListener` ile anlık bildirim ve cihazlar arası kitaplık/seans eşitlemesi)
 - **Ağ Katmanı:** Retrofit 2 + Gson (`Open Library Search API`)
 
 ### Proje Klasör Yapısı
@@ -65,9 +65,9 @@ app/src/main/java/com/example/bookforest/
 │   ├── social/
 │   │   ├── SocialModels.kt            # Kullanıcı profili, arkadaş ve istek modelleri
 │   │   ├── NudgeNotificationHelper.kt # Android yüksek öncelikli dürtme bildirimi
-│   │   └── SocialRepository.kt        # Firebase Auth + Firestore arkadaş/seri/dürtme servisi
+│   │   └── SocialRepository.kt        # Firebase Auth + Firestore bulut eşitleme, arkadaş/seri/dürtme servisi
 │   └── repository/
-│       └── BookForestRepository.kt    # Room ve Open Library API arası veri köprüsü
+│       └── BookForestRepository.kt    # Room, Firestore bulut yedeği ve Open Library API veri köprüsü
 └── ui/
     ├── theme/                         # Color.kt, Type.kt, Theme.kt
     ├── viewmodel/                     # BookForestUiState, ViewModel, Factory
@@ -84,10 +84,10 @@ app/src/main/java/com/example/bookforest/
    ```bash
    git clone https://github.com/Hakan-AKILLI/BookForest-App.git
    ```
-2. `app/google-services.json.example` dosyasını örnek alarak kendi Firebase projenizden indirdiğiniz `google-services.json` dosyasını `app/` klasörüne yerleştirin *(paket adı: `com.example.bookforest`; gerçek `app/google-services.json` dosyası güvenlik nedeniyle `.gitignore` ile hariç tutulmuştur)*.
+2. Firebase Console üzerinde yeni bir proje oluşturup **Authentication (Email/Password)** ve **Cloud Firestore** servislerini etkinleştirin; `app/google-services.json.example` dosyasını örnek alarak kendi Firebase projenizden indirdiğiniz `google-services.json` dosyasını `app/` klasörüne yerleştirin *(paket adı: `com.example.bookforest`; gerçek `app/google-services.json` dosyası güvenlik nedeniyle `.gitignore` ile hariç tutulmuştur)*.
 3. **Android Studio** ile `BookForest` klasörünü açın ve **Sync Project with Gradle Files** tamamlanmasını bekleyin.
 4. Minimum **API 24 (Android 7.0)** emülatör veya fiziksel Android cihaz seçip **Run (`▶`)** butonuna basın.
 
 ### Güvenlik ve API Notu
 - Kitap arama özelliği ücretsiz ve anahtarsız **Open Library Search API** (`https://openlibrary.org/search.json`) kullanır.
-- Kullanıcı hesapları ve arkadaşlık verileri Firebase Authentication ve Cloud Firestore üzerinde yönetilir.
+- Kullanıcı hesapları, cihazlar arası kitaplık/orman yedeği ve arkadaşlık verileri Firebase Authentication ve Cloud Firestore üzerinde yönetilir.
